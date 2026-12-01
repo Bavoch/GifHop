@@ -183,8 +183,7 @@ body:has(.popover:not([data-exiting]))
   /* Keep clear of native traffic lights at every window width. */
   --window-controls-start: 104px;
 }
-.app-shell[data-desktop-platform="win32"] .hardware-header,
-.app-shell[data-desktop-platform="linux"] .hardware-header {
+.app-shell[data-desktop-platform="win32"] .hardware-header {
   --window-controls-start: calc(env(titlebar-area-x, 0px) + var(--header-gutter));
   --window-controls-end: max(
     160px,

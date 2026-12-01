@@ -40,7 +40,7 @@ const isListening = port => new Promise(resolve=>{
   socket.once('error',()=>{socket.destroy();resolve(false);});
 });
 
-test('a random-port development launch has a real preload/IPC bridge and releases its port', {timeout:60_000,skip:process.platform==='linux'&&!process.env.DISPLAY}, async () => {
+test('a random-port development launch has a real preload/IPC bridge and releases its port', {timeout:60_000}, async () => {
   const port=await freePort();
   const directory=await fs.mkdtemp(path.join(os.tmpdir(),'gifhop-dev-port-test-'));
   let child, timer, exit, output='';

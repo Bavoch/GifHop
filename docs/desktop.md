@@ -68,4 +68,4 @@ Export filenames use a concise AI title describing the actual animation, for exa
 
 ## Validation limits
 
-CI uses native OS runners to test the pure Node adapter, headless Chromium workflows and an invisible Electron window, then packages the result. CLI process fixtures test failures and isolation; they do not verify account entitlements. A real ChatGPT-authenticated Codex 0.164.0 was separately exercised on macOS for text and a 1536×1024 sprite sheet. Windows/Linux account login, graphics drivers, OS installer UX and every supported OS release still require device acceptance testing.
+CI uses native OS runners to test the pure Node adapter, headless Chromium workflows and an invisible Electron window, then packages the result. CLI process fixtures test failures and isolation; they do not verify account entitlements. A real ChatGPT-authenticated Codex 0.164.0 was separately exercised on macOS for text and a 1536×1024 sprite sheet. Windows account login, graphics drivers, OS installer UX and every supported OS release still require device acceptance testing.

@@ -27,8 +27,3 @@ nsis:
   perMachine: false
   allowToChangeInstallationDirectory: true
   deleteAppDataOnUninstall: false
-linux:
-  icon: public/assets/gifmaker-icon/linux/icon-512.png
-  category: Graphics
-  target: [AppImage, deb]
-  maintainer: Bavoch

@@ -26,8 +26,7 @@ const devSocketURL = devURL.replace(/^http:/, 'ws:');
 // 如需临时关闭，显式设置 GIFHOP_DEV_AUTO_RESTORE=0 即可。
 const autoRestoreRecovery = app.isPackaged || process.env.GIFHOP_DEV_AUTO_RESTORE !== '0';
 const iconRoot = path.join(root, app.isPackaged ? 'dist' : 'public', 'assets/gifmaker-icon');
-const windowIcon = path.join(iconRoot, process.platform === 'win32' ? 'windows/icon.ico'
-  : process.platform === 'darwin' ? 'macos/icon-1024.png' : 'linux/icon-512.png');
+const windowIcon = path.join(iconRoot, process.platform === 'win32' ? 'windows/icon.ico' : 'macos/icon-1024.png');
 if (smoke) app.setPath('userData', process.env.FOX24_TEST_DATA || path.join(app.getPath('temp'), `fox24-smoke-${process.pid}`));
 protocol.registerSchemesAsPrivileged([{ scheme: 'fox24', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 app.enableSandbox();
