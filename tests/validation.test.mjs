@@ -65,7 +65,7 @@ test('blank reference generation is autonomous and does not inherit explicit-edi
   assert.match(automatic.prompt,/动作、节奏和视觉表现由你决定/);
   assert.doesNotMatch(automatic.prompt,/不引入新的外观设计或未指定的动作|固定镜头|脸型、五官比例与间距|严格服从其幅度/);
   assert.match(automatic.prompt,/主体不跨格、不被裁切/);
-  assert.match(automatic.prompt,/末帧到首帧的姿态变化与运动速度要衔接自然/);
+  assert.doesNotMatch(automatic.prompt,/循环|末帧到首帧|衔接回第 1 帧|自然衔接第一帧/);
   assert.match(automatic.prompt,/用户选定的输入画幅裁为正方形/);
   const imageOnly={id:'image-only',prompt:'',referenceImage:PNG};
   assert.equal(validateJob(imageOnly,{allowImageOnly:true}).prompt,'');

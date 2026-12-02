@@ -278,7 +278,7 @@ export class CodexService {
         : kind === 'reference' ? `${referenceGuide} ${imageToolGuide} Do not plan, inspect files, use shell, browse or call unrelated tools. Return the actual generated image.`
         : kind === 'image-title' ? `Inspect the single attached static image. ${titleGuide} Do not generate images, use tools, inspect files, browse or write code.`
         : kind === 'title' ? `Inspect the attached 6-column, 4-row animation sprite sheet in row-major playback order. ${titleGuide} Do not generate images, use tools, inspect files, browse or write code.`
-        : 'Polish the provided animation idea into concise Chinese prose while preserving the subject, style, constraints and seamless loop. Return only the revised description. Do not plan, use tools, inspect files, browse, or write code.', { mode: 0o600 });
+        : 'Polish the provided animation idea into concise Chinese prose while preserving the subject, style and constraints. Return only the revised description. Do not plan, use tools, inspect files, browse, or write code.', { mode: 0o600 });
       args.push('-c', `model_reasoning_effort="${createsImage ? 'low' : 'none'}"`, '-c', 'model_verbosity="low"', '-c', 'model_reasoning_summary="none"', '-c', `model_instructions_file=${JSON.stringify(instructions)}`);
       args.push('--model', model);
       if (job.referenceImage) {
@@ -291,7 +291,7 @@ export class CodexService {
         : kind === 'reference' ? `${referenceGuide}\n用户的动画创意：${job.prompt}\n${imageToolGuide}`
         : kind === 'image-title' ? titleGuide
         : kind === 'title' ? `附件是一个动画的 24 帧原始帧图，按 6 列 × 4 行从左到右、从上到下播放。${titleGuide}\n创作描述仅作辅助，画面为准：${job.prompt}`
-        : `你是 24 帧动画设计师。直接将用户创意润色为一段简洁流畅的中文动画动作描述，保留主体、画风和约束，未指定幅度时突出鲜明主动作、明显的峰值姿态与动作节奏，用户明确要求轻微或限定部位时服从用户要求；保留首尾循环，不把有力度的动作润色成微动。不要标题、Markdown、追问或调用工具。最多 200 字。\n用户创意：${job.prompt}`;
+        : `你是 24 帧动画设计师。直接将用户创意润色为一段简洁流畅的中文动画动作描述，保留主体、画风和约束，未指定幅度时突出鲜明主动作、明显的峰值姿态与动作节奏，用户明确要求轻微或限定部位时服从用户要求，不把有力度的动作润色成微动。不要标题、Markdown、追问或调用工具。最多 200 字。\n用户创意：${job.prompt}`;
       let reply = '', turnError = '', completed = false, threadId = '';
       const startedAt = Date.now();
       const images = [];
