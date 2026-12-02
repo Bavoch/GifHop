@@ -737,6 +737,21 @@ body:has(.popover:not([data-exiting]))
 .connection-banner strong {
   font-weight: 560;
 }
+.connection-banner-text {
+  flex: 1;
+  min-width: 0;
+}
+.connection-banner .connection-install-button {
+  flex: none;
+  align-self: center;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+}
+.connection-install-note {
+  margin-top: 2px;
+  color: var(--muted);
+}
 .fatal-error {
   max-width: 480px;
   margin: 15vh auto;

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { developmentOrigin } from './development.mjs';
 import { CodexService, safeMessage } from './codex.mjs';
+import { launchInstallTerminal } from './install-codex.mjs';
 import { assetPath, MAX_FILE, validateProject, validExportFilename } from './validation.mjs';
 import { AssetStore, atomicWrite } from './asset-store.mjs';
 
@@ -106,6 +107,7 @@ function setupIpc() {
     } catch { /* Connection diagnostics must not block a usable CLI. */ }
     return status;
   });
+  handle('codex:install', async () => launchInstallTerminal());
   handle('codex:reference', input => codex.run('reference', input));
   // Only the prepared square crosses the AI boundary; the editable source stays in the renderer.
   handle('codex:generate', input => codex.run('generate', { id: input?.id, prompt: input?.prompt, referenceImage: input?.referenceImage }));
