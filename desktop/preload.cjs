@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('fox24', Object.freeze({
   autoRestoreRecovery: process.argv.includes('--gifhop-dev-auto-restore'),
   status: () => invoke('codex:status'),
   installCodex: () => invoke('codex:install'),
+  upgradeCodex: () => invoke('codex:upgrade'),
   generate: input => invoke('codex:generate', input),
   generateReference: input => invoke('codex:reference', input),
   ask: input => invoke('codex:ask', input),

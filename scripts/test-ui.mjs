@@ -391,8 +391,8 @@ try {
           if (window.__holdStatus) await new Promise(resolve => { window.__releaseStatus = resolve; });
           if (window.__failStatus) throw new Error("检测暂不可用");
           return ({
-          ready: window.__ready !== false,
-          installed: true, compatible: true, loggedIn: true,
+          ready: !window.__outdated && window.__ready !== false,
+          installed: true, compatible: !window.__outdated, loggedIn: true,
           automaticModel: window.__automaticModel ?? "gpt-6-luna",
           message: window.__connectionMessage || "Codex 已连接",
           version: "codex-cli 0.164.0",
@@ -405,6 +405,13 @@ try {
           ],
           modelListError: window.__modelListError || "",
         }); },
+        upgradeCodex: async () => {
+          window.__upgradeAttempts = (window.__upgradeAttempts || 0) + 1;
+          await new Promise(resolve => { window.__finishUpgrade = resolve; });
+          if (window.__upgradeAttempts === 1) throw new Error('下载失败，请重试。');
+          window.__outdated = false;
+          return window.fox24.status();
+        },
         onProgress: (fn) => {
           progress = fn;
           return () => {};
@@ -459,6 +466,18 @@ try {
   assert.ok((await app.locator('.connection-banner').textContent()).includes('检测暂不可用'));
   await app.evaluate(() => { window.__failStatus = false; window.dispatchEvent(new Event('focus')); });
   await app.locator('.connection-banner').waitFor({state:'hidden'});
+  await app.evaluate(() => { window.__outdated = true; window.dispatchEvent(new Event('focus')); });
+  await app.getByRole('button', {name: '立即升级'}).click();
+  assert.ok(await app.getByRole('button', {name: '正在升级…'}).isDisabled());
+  await app.evaluate(() => window.__finishUpgrade());
+  await app.getByText('下载失败，请重试。', {exact: false}).last().waitFor();
+  await app.getByRole('button', {name: /重试/}).click();
+  await app.evaluate(() => window.__finishUpgrade());
+  const upgraded = app.getByText(/已升级.*0\.164\.0/).last();
+  await upgraded.waitFor();
+  await upgraded.waitFor({state: 'hidden'});
+  assert.equal(await app.locator('.connection-banner').count(), 0);
+  assert.equal(await app.evaluate(() => window.__upgradeAttempts), 2);
   const prompt = app.getByRole("textbox", { name: "动作描述", exact: true });
   assert.equal(await app.getByRole('button',{name:'AI 润色提示词',exact:true}).isDisabled(),true);
   const emptyPromptHeight = (await prompt.boundingBox()).height;

@@ -3,6 +3,7 @@ import { constants } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
+import { upgradeSelectedCodex } from './upgrade-codex.mjs';
 import { compileAnimationPrompt } from '../animation-prompt.mjs';
 import { parseAnimationTitle } from '../animation-title.mjs';
 import { imageType, MAX_IMAGE, validateJob } from './validation.mjs';
@@ -193,7 +194,7 @@ export function runProcess(command, args, { cwd, input = '', signal, timeout = 3
 }
 
 export class CodexService {
-  constructor({ command = '', onProgress = () => {}, onDiagnostic = () => {}, imageWaitMs = 3000, timeout = 600_000, resolve = resolveCodex, execute = runProcess, readModels: loadModels = readModels, codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex') } = {}) {
+  constructor({ command = '', onProgress = () => {}, onDiagnostic = () => {}, imageWaitMs = 3000, timeout = 600_000, resolve = resolveCodex, execute = runProcess, upgradeBinary = upgradeSelectedCodex, readModels: loadModels = readModels, codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex') } = {}) {
     this.command = command;
     this.onProgress = onProgress;
     this.onDiagnostic = onDiagnostic;
@@ -202,6 +203,9 @@ export class CodexService {
     this.jobs = new Map();
     this.resolve = resolve;
     this.execute = execute;
+    this.upgradeBinary = upgradeBinary;
+    this.upgradeTask = null;
+    this.upgradeController = null;
     this.readModels = loadModels;
     this.automaticModel = '';
     this.automaticModelCommand = '';
@@ -236,9 +240,41 @@ export class CodexService {
           : modelListError || (!this.automaticModel ? '当前账号未提供可用的低成本模型，请检查 Codex 账号权限后返回应用。' : 'Codex 已连接') };
     } catch (error) { return { installed: false, ready: false, message: safeMessage(error.message) }; }
   }
+  upgrade() {
+    if (this.upgradeTask) return this.upgradeTask;
+    if (this.jobs.size) return Promise.reject(new Error('请等待当前 Codex 任务完成，再升级 CLI。'));
+    const controller = new AbortController();
+    this.upgradeController = controller;
+    this.upgradeTask = this.upgradeAndCheck(controller.signal).finally(() => {
+      this.upgradeTask = null;
+      this.upgradeController = null;
+    });
+    return this.upgradeTask;
+  }
+  async upgradeAndCheck(signal) {
+    const command = await this.resolve(this.command);
+    const version = await this.execute(command, ['--version'], { timeout: 5000, cap: 16 * 1024, signal });
+    if (!/^codex-cli \d+\.\d+\.\d+\b/m.test(version)) throw new Error('无法确认所选程序的 Codex CLI 版本，请检查安装路径。');
+    if (!compatibleCodexVersion(version)) {
+      this.automaticModel = '';
+      this.automaticModelCommand = '';
+      try { await this.upgradeBinary(command, { execute: this.execute, signal }); }
+      catch (error) { throw new Error(`Codex CLI 升级失败：${safeMessage(error.message)}`); }
+    }
+    signal.throwIfAborted();
+    const status = await this.status();
+    if (!status.compatible) throw new Error(status.installed
+      ? `升级后 GifHop 检测到 ${status.version}，仍需 0.164.0 或更新版本。请检查当前 CLI 路径：${status.command}`
+      : `升级后未能确认 Codex CLI 版本：${status.message}`);
+    return status;
+  }
   cancel(id) { this.jobs.get(id)?.abort(); }
-  cancelAll() { for (const controller of this.jobs.values()) controller.abort(); }
+  cancelAll() {
+    this.upgradeController?.abort();
+    for (const controller of this.jobs.values()) controller.abort();
+  }
   async run(kind, input) {
+    if (this.upgradeTask) throw new Error('Codex CLI 正在升级，请稍后重试。');
     if (!['generate', 'reference', 'ask', 'title', 'image-title'].includes(kind)) throw new Error('任务类型无效。');
     const naming = kind === 'title' || kind === 'image-title';
     const job = validateJob(input, { allowImageOnly: kind === 'generate' || naming, referenceLimit: naming ? MAX_IMAGE : 8 * 1024 * 1024 });

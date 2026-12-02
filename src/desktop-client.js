@@ -3,7 +3,7 @@ const unavailable = async () => { throw new Error('请使用 GifHop 桌面应用
 export const desktop = {
   autoRestoreRecovery: false, onBeforeDevRestart: () => () => {},
   status: async () => ({ ready: false, mode: 'browser-preview', message: '当前是网页预览，请使用运行后弹出的 GifHop 桌面窗口连接本机 Codex。' }),
-  installCodex: unavailable,
+  installCodex: unavailable, upgradeCodex: unavailable,
   generate: unavailable, generateReference: unavailable, ask: unavailable, title: unavailable,
   cancel: async () => {}, onProgress: () => () => {},
   readRecovery: readBrowserRecovery, writeRecovery: writeBrowserRecovery,

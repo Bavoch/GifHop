@@ -108,6 +108,7 @@ function setupIpc() {
     return status;
   });
   handle('codex:install', async () => launchInstallTerminal());
+  handle('codex:upgrade', () => codex.upgrade());
   handle('codex:reference', input => codex.run('reference', input));
   // Only the prepared square crosses the AI boundary; the editable source stays in the renderer.
   handle('codex:generate', input => codex.run('generate', { id: input?.id, prompt: input?.prompt, referenceImage: input?.referenceImage }));
@@ -169,7 +170,7 @@ async function createWindow() {
   window.webContents.on('will-attach-webview', event => event.preventDefault());
   window.webContents.on('render-process-gone', () => { codex.cancelAll(); if (!smoke) dialog.showErrorBox('GifHop', '界面意外关闭，请重新启动。最近的工程会自动恢复。'); });
   window.on('close', event => {
-    if (codex.jobs.size && !smoke && !stoppingDevelopment && dialog.showMessageBoxSync(window, { type: 'question', buttons: ['继续等待', '取消任务并退出'], defaultId: 0, cancelId: 0, message: '还有正在运行的 Codex 任务。' }) === 0) event.preventDefault();
+    if ((codex.jobs.size || codex.upgradeTask) && !smoke && !stoppingDevelopment && dialog.showMessageBoxSync(window, { type: 'question', buttons: ['继续等待', '取消任务并退出'], defaultId: 0, cancelId: 0, message: codex.upgradeTask ? 'Codex CLI 正在升级。' : '还有正在运行的 Codex 任务。' }) === 0) event.preventDefault();
     else codex.cancelAll();
   });
   if (!smoke) window.once('ready-to-show', () => window.show());
@@ -233,7 +234,7 @@ app.on('before-quit', event => {
   event.preventDefault();
   if (quitFlushTask) return;
   codex.cancelAll();
-  quitFlushTask = recoveryQueue.catch(() => {}).then(() => {
+  quitFlushTask = Promise.allSettled([recoveryQueue, codex.upgradeTask]).then(() => {
     quitFlushed = true; app.quit();
   }).catch(error => {
     console.error(safeMessage(error.message)); quitFlushed = true; app.quit();
