@@ -21,11 +21,12 @@ import {
 } from "lucide-react";
 import "./styles.css";
 import { encodeGif, encodeAnimatedWebp } from "./exporters";
+import { applyEffects, EFFECT_PRESETS, scaleEffects } from "./effects";
 import { desktop } from "./desktop-client";
 import { ConnectionStatus } from "./components/ConnectionStatus";
+import { EffectPreview } from "./components/EffectPreview";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DEFAULT_EXPORT_SIZE, ExportButton } from "./components/ExportButton";
-import { PreviewImage } from "./components/PreviewImage";
 import { ReferenceImage } from './components/ReferenceImage';
 import { restorePromptInput } from "./prompt-input";
 import { squareReferenceImage } from './reference-image';
@@ -37,7 +38,27 @@ const FRAME_COUNT = 24;
 const PREVIEW_SIZE = 360;
 const EXPORT_VIDEO_BG = "#141312";
 const SETTINGS_STORAGE_KEY = "frame24-settings";
+// 顺序即界面顺序，none 必须打头：默认不加工。
+const EFFECT_ORDER = ["none", "sticker", "pixel", "rainbow", "shake", "grain"];
+const EFFECT_LABELS = {
+  none: "原样",
+  sticker: "贴纸",
+  pixel: "像素",
+  rainbow: "彩虹",
+  shake: "抖动",
+  grain: "颗粒",
+};
 const emptyClip = () => ({ sheetSrc: null, frames: [], legacyOffsets: [] });
+
+// 确定性种子：同一个工程每次导出的颗粒/抖动必须一致，否则预览和成片对不上。
+function clipSeed(clip) {
+  const src = clip?.sheetSrc || "";
+  let hash = 2166136261;
+  for (let index = 0; index < src.length; index += 97) {
+    hash = Math.imul(hash ^ src.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+}
 
 function readStoredSetting(key, fallback) {
   try {
@@ -108,6 +129,10 @@ function App() {
   const [prompt, setPrompt] = useState(() => restorePromptInput(readStoredSetting("prompt", "")));
   const [exportFormat, setExportFormat] = useState("gif");
   const [exportSize, setExportSize] = useState(DEFAULT_EXPORT_SIZE);
+  const [effect, setEffect] = useState(() => {
+    const stored = readStoredSetting("effect", "none");
+    return EFFECT_ORDER.includes(stored) ? stored : "none";
+  });
   const [referenceImage, setReferenceImage] = useState(null);
   const [connection, setConnection] = useState(null);
   const [clips, setClips] = useState(() => [emptyClip()]);
@@ -138,6 +163,8 @@ function App() {
   const currentClip = clips[clipIndex] || clips[0];
   const frames = currentClip.frames;
   const playbackFps = 12;
+  // 预览固定按 PREVIEW_SIZE 渲染，所以预设里的像素值不用缩放；导出时才按目标尺寸换算。
+  const previewEffects = effect === "none" ? null : EFFECT_PRESETS[effect];
   const busy = generating || polishing || restoring || !!resultAction;
   const referenceOnlyRunning = generating && generationMode === 'reference';
   const animationRunning = generating && generationMode === 'animation';
@@ -148,12 +175,12 @@ function App() {
     try {
       localStorage.setItem(
         SETTINGS_STORAGE_KEY,
-        JSON.stringify({ prompt }),
+        JSON.stringify({ prompt, effect }),
       );
     } catch {
       /* A full storage area must not interrupt editing. */
     }
-  }, [prompt]);
+  }, [prompt, effect]);
 
   useEffect(
     () =>
@@ -472,6 +499,28 @@ function App() {
       }
     }
   };
+  // 导出前把风格一次性烘进 canvas，三种格式共用同一份结果，
+  // 否则「预览有特效、导出的视频没有」这类不一致会很难查。
+  const styledFrames = async (imgs, size) => {
+    const effects = effect === "none" ? null : scaleEffects(EFFECT_PRESETS[effect], size / PREVIEW_SIZE);
+    const seed = clipSeed(currentClip);
+    const canvases = [];
+    for (let i = 0; i < imgs.length; i++) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(imgs[i], 0, 0, size, size);
+      if (effects) {
+        const data = ctx.getImageData(0, 0, size, size);
+        applyEffects(data.data, size, effects, { frameIndex: i, frameCount: imgs.length, seed });
+        ctx.putImageData(data, 0, 0);
+      }
+      canvases.push(canvas);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    return canvases;
+  };
+
   const framesToPixels = async (imgs, size) => {
     const pixels = [];
     for (let i = 0; i < imgs.length; i++) {
@@ -558,7 +607,7 @@ function App() {
     try {
       const title = await resolveExportTitle(currentClip);
       const exportFrames = await decodeSheet(currentClip.sheetSrc, currentClip.legacyOffsets, exportSize);
-      const imgs = await Promise.all(exportFrames.map(loadImage));
+      const imgs = await styledFrames(await Promise.all(exportFrames.map(loadImage)), exportSize);
       if (exportFormat === "video") {
         const { blob, ext } = await recordVideo(imgs, exportSize, playbackFps);
         await downloadBlob(blob, animationFilename(title, exportSize, ext));
@@ -741,8 +790,12 @@ function App() {
                       <span>{progress || "正在生成动画…"}</span>
                     </div>
                   ) : animationRunning ? null : frames.length > 0 ? (
-                    <PreviewImage
-                      src={frames[frameIndex % frames.length]}
+                    <EffectPreview
+                      frames={frames}
+                      frameIndex={frameIndex}
+                      effects={previewEffects}
+                      size={PREVIEW_SIZE}
+                      seed={clipSeed(currentClip)}
                       alt="动画预览画面"
                     />
                   ) : pendingRecovery ? (
@@ -775,6 +828,22 @@ function App() {
                   title={resultAction === "delete" ? "正在删除…" : "删除当前结果"}>
                   {resultAction === "delete" ? <Spinner size="sm" /> : <Trash2 size={16} />}
                 </Button>}
+                {frames.length > 0 && !generating && (
+                  <div className="effect-bar" role="group" aria-label="风格">
+                    {EFFECT_ORDER.map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className="effect-chip"
+                        aria-pressed={effect === key}
+                        disabled={busy}
+                        onClick={() => setEffect(key)}
+                      >
+                        {EFFECT_LABELS[key]}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {frames.length > 0 && !generating && (
                   <Button
                     variant="ghost"
