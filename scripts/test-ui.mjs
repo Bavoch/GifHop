@@ -131,15 +131,31 @@ try {
         JSON.stringify({ width, height, source, canvas, input }),
     );
     assert.ok(
-      await page.locator(".preview-window button:visible").evaluateAll((buttons) =>
-        buttons.every((button) => {
-          const box = button.getBoundingClientRect();
-          const pane = button.closest(".preview-window").getBoundingClientRect();
+      await page.locator('.preview-window button:visible:not(.effect-chip), .effect-bar').evaluateAll((controls) =>
+        controls.every((control) => {
+          const box = control.getBoundingClientRect();
+          const pane = control.closest('.preview-window').getBoundingClientRect();
           return box.left >= pane.left - 1 && box.right <= pane.right + 1 &&
             box.top >= pane.top - 1 && box.bottom <= pane.bottom + 1;
         }),
       ),
-      "upload, playback and export controls stay inside their own pane",
+      `preview controls and the effect strip stay inside their pane at ${width}px`,
+    );
+    assert.ok(
+      await page.locator('.effect-bar').evaluateAll(bars => bars.every(bar => {
+        const initialScroll = bar.scrollLeft;
+        const strip = bar.getBoundingClientRect();
+        try {
+          return [...bar.querySelectorAll('button')].every(button => {
+            bar.scrollLeft += button.getBoundingClientRect().left - strip.left;
+            const box = button.getBoundingClientRect();
+            return box.left >= strip.left - 1 && box.right <= strip.right + 1;
+          });
+        } finally {
+          bar.scrollLeft = initialScroll;
+        }
+      })),
+      `every effect can scroll into view at ${width}px`,
     );
     assert.ok(
       input.x >= 0 &&
@@ -612,14 +628,19 @@ try {
   await app.keyboard.press("Tab");
   assert.ok(await app.locator(".reference-replace").evaluate((el) => document.activeElement === el), "Tab reaches hidden reference actions");
   assert.equal(await app.locator(".reference-actions").evaluate((el) => getComputedStyle(el).opacity), "1", "keyboard focus reveals reference actions");
-  const resultFocus = [];
-  for (let step=0;step<7;step++) {
+  await app.keyboard.press('Tab');
+  assert.ok(await app.locator('.reference-download').evaluate(el => document.activeElement === el), 'Tab reaches reference download');
+  await app.keyboard.press('Tab');
+  assert.ok(await app.getByRole('button', { name: '移除图片', exact: true }).evaluate(el => document.activeElement === el), 'Tab reaches reference removal');
+  await app.keyboard.press('Tab');
+  assert.ok(await app.locator('.preview-delete').evaluate(el => document.activeElement === el), 'Tab reaches direct result deletion');
+  for (const name of ['原样', '贴纸', '像素', '彩虹', '抖动', '颗粒']) {
     await app.keyboard.press('Tab');
-    resultFocus.push(await app.evaluate(() => document.activeElement?.getAttribute('aria-label')));
-    if (resultFocus.at(-1) === '暂停播放' || resultFocus.at(-1) === '播放动画') break;
+    assert.ok(await app.getByRole('group', { name: '风格' }).getByRole('button', { name, exact: true })
+      .evaluate(el => document.activeElement === el), `Tab reaches the ${name} effect`);
   }
-  assert.ok(resultFocus.includes('删除当前结果'), 'keyboard navigation reaches direct result deletion');
-  assert.ok(resultFocus.at(-1) === '暂停播放' || resultFocus.at(-1) === '播放动画', 'Tab reaches playback');
+  await app.keyboard.press('Tab');
+  assert.ok(await app.locator('.preview-playback').evaluate(el => document.activeElement === el), 'Tab reaches playback');
   assert.equal(await app.locator(".preview-playback").evaluate((el) => getComputedStyle(el).opacity), "1", "keyboard focus reveals playback");
   const playbackLabel = await app.locator(".preview-playback").getAttribute("aria-label");
   await app.keyboard.press("Space");
